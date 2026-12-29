@@ -468,6 +468,24 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 #producao .prow{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
 #producao .prow b{font:700 18px Inter,system-ui,sans-serif}
 #producao .help{grid-column:1/-1}
+
+/* cronômetro e cozinha arrumada (29/12) */
+.crono{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font:600 13px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:999px;background:var(--verdet);color:var(--verde);margin:6px 0 2px}
+.crono::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.crono.quase{background:var(--warnb);color:var(--warn)}
+.crono.estourou{background:var(--red);color:#fff;animation:pisca 1s steps(2) infinite}
+@keyframes pisca{50%{opacity:.75}}
+.kc .crono{font-size:16px;padding:6px 12px}
+.kcols{display:grid;gap:18px}
+@media(min-width:900px){.kcols{grid-template-columns:repeat(3,minmax(0,1fr));align-items:start}.kcols .kds{grid-template-columns:1fr}}
+.kcols .kgrp{margin:0}
+.kgrp h2{font:700 18px Fraunces,Georgia,serif;border-bottom:1px solid var(--line);padding-bottom:6px}
+.kc,.kc.preparo,.kc.saiu,.kc.pronto{border-top:0;box-shadow:none;border:1px solid var(--line);border-radius:18px}
+.kc.atraso{box-shadow:none}
+.kc .kn{font-size:24px}
+.ktipo{font-size:13px;font-weight:600;color:var(--mut)}
+.kc.mini{padding:10px 14px;gap:2px}.kc.mini .kw b{font-size:15px}
+.ktot span{box-shadow:none;border:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -825,6 +843,7 @@ async function gravar(c,id,obj){
   (src[c].local??=new Map()).set(id,{...obj,id});render();return true;
 }
 async function mudar(c,id,patch){
+  if(c==='pedidos'&&patch&&patch.status&&patch.hist&&!patch.histTs)patch={...patch,histTs:{...(col('pedidos').get(id)?.histTs||{}),[patch.status]:Date.now()}};
   if(db){try{await db.collection(c).doc(id).update(patch);return true}catch(e){falha(e);return false}}
   const a=col(c).get(id);if(a){(src[c].local??=new Map()).set(id,{...a,...patch});render()}return true;
 }
@@ -944,7 +963,7 @@ function tagPg(p){if(p.pagamento==='doacao')return '<span class="tag doa">Doaç�
 function cardPed(p){
   const pr=proximo(p),z=zap(p);
   return `<article class="ped s-${esc(p.status)}" data-id="${esc(p.id)}">
-<div class="ph"><span class="num">${esc(p.numero||'')}</span><div class="who"><b>${esc(p.cliente||'Balcão')}</b><small>${esc(p.hora||'')} · ${ehEntrega(p)?'Entrega':'Balcão'}</small></div><span class="st">${esc(ST[p.status]||'')}</span></div>
+<div class="ph"><span class="num">${esc(p.numero||'')}</span><div class="who"><b>${esc(p.cliente||'Balcão')}</b><small>${esc(p.hora||'')} · ${ehEntrega(p)?'Entrega':'Balcão'}</small></div><span class="st">${esc(ST[p.status]||'')}</span></div>${crono(p)}
 <ul class="its">${(p.itens||[]).map(i=>`<li><span class="q">${esc(i.qtd)}×</span><span>${esc(i.nome)}</span></li>`).join('')}</ul>
 ${p.tipo==='entrega'&&p.endereco?`<p class="end">${I.pin}<span>${esc(p.endereco)}</span></p>`:''}${ehEntrega(p)&&p.motoboyNome?`<p class="meta">Motoboy: ${esc(p.motoboyNome)}</p>`:''}${p.status==='entregue'&&p.hist&&Object.keys(p.hist).length?`<p class="hist">${Object.keys(HN).filter(k=>p.hist[k]).map(k=>`${HN[k]} ${esc(p.hist[k])}`).join(' · ')}</p>`:''}
 ${p.obs?`<p class="obs">${I.note}<span>${esc(p.obs)}</span></p>`:''}
@@ -1170,14 +1189,27 @@ function rResumo(){
   const sec=(id,t,sub,body)=>`<section class="rsec" id="rs-${id}"><div class="rhd"><h3>${t}</h3>${sub?`<small>${sub}</small>`:''}</div>${body}</section>`;
   const vazio=t=>`<p class="help">${t}</p>`;
   const itens=S.relTodos?r.its:r.its.slice(0,10);
+  const dur=(p,a,b)=>{const x=iniEtapa(p,a),y=iniEtapa(p,b);return x&&y&&y>=x?(y-x)/60000:null};
+  const mn=m=>m<1?'menos de 1 min':Math.round(m)+' min';
+  const secTempos=()=>{const tp=TPRE(),te=TENT();
+    const pr=r.vps.map(p=>({p,m:dur(p,'preparo','pronto')})).filter(x=>x.m!=null),en=r.vps.filter(ehEntrega).map(p=>({p,m:dur(p,'saiu','entregue')})).filter(x=>x.m!=null);
+    const pa=pr.filter(x=>x.m>tp).sort((a,b)=>b.m-a.m),ea=en.filter(x=>x.m>te).sort((a,b)=>b.m-a.m);
+    const med=xs=>xs.length?mn(xs.reduce((a,x)=>a+x.m,0)/xs.length):'—';
+    const porM=new Map();for(const x of en){const k=x.p.motoboyNome||'Sem motoboy';const e=porM.get(k)||{n:0,a:0};e.n++;if(x.m>te)e.a++;porM.set(k,e)}
+    return sec('tempos','Tempos',`Preparo até ${tp} min e entrega até ${te} min, contados pelos botões ou pelo arrastar`,kp([['Preparo médio',med(pr)],['Preparos atrasados',`${pa.length} de ${pr.length}`],['Entrega média',med(en)],['Entregas atrasadas',`${ea.length} de ${en.length}`]])+`<div class="duo">
+<div class="box"><h3>Preparos que passaram de ${tp} min</h3>${pa.length?pa.slice(0,12).map(x=>lin(`#${esc(x.p.numero||'')} ${esc(x.p.cliente||'Sem nome')}`,mn(x.m),`${esc(fmtData(x.p.data))} · ${mn(x.m-tp)} a mais`)).join(''):vazio(pr.length?'Nenhum passou do tempo.':'Ainda sem preparos marcados no período.')}</div>
+<div class="box"><h3>Entregas que passaram de ${te} min</h3>${ea.length?ea.slice(0,12).map(x=>lin(`#${esc(x.p.numero||'')} ${esc(x.p.cliente||'Sem nome')}`,mn(x.m),`${esc(fmtData(x.p.data))} · ${esc(x.p.motoboyNome||'Sem motoboy')} · ${mn(x.m-te)} a mais`)).join(''):vazio(en.length?'Nenhuma passou do tempo.':'Ainda sem entregas marcadas no período.')}</div>
+${porM.size?`<div class="box wide2"><h3>Motoboys no tempo</h3>${[...porM].map(([n,e])=>lin(esc(n),`${e.n-e.a} de ${e.n} no tempo`,e.a?`${e.a} ${e.a===1?'atrasada':'atrasadas'}`:'')).join('')}</div>`:''}
+</div>`)};
   $('#resumo').innerHTML=`<p class="help" style="margin-top:0">${esc(tit[0].toUpperCase()+tit.slice(1))}${r.de<=corte()?' · o painel guarda os pedidos dos últimos 70 dias':''}</p>
-<nav class="rnav">${[['vendas','Vendas'],['caixa','Caixa'],['entregas','Entregas'],['contas','Contas e equipe']].map(([k,l])=>`<button type="button" data-rir="${k}">${l}</button>`).join('')}</nav>
+<nav class="rnav">${[['vendas','Vendas'],['tempos','Tempos'],['caixa','Caixa'],['entregas','Entregas'],['contas','Contas e equipe']].map(([k,l])=>`<button type="button" data-rir="${k}">${l}</button>`).join('')}</nav>
 ${sec('vendas','Vendas','',kp([['Vendido',brl(r.vend),'big'],['Pedidos',r.vps.length],['Valor médio',brl(r.vps.length?r.vend/r.vps.length:0)],['Marmitas',marmitas(r.vps)]])+`<div class="duo">
 ${r.dias.length>1?`<div class="box wide2"><h3>Por dia</h3>${r.porDia.map(([d,v])=>bar(esc(r.dias.length>7?fmtData(d):fmtCurto(d)),v,mxD,brl(v))).join('')}</div>`:''}
 <div class="box"><h3>Por tipo de prato</h3>${r.cats.length?r.cats.map(([c,e])=>lin(esc(c),brl(e.v),e.q+' un.')).join(''):vazio('Sem vendas no período.')}</div>
 <div class="box"><h3>Horário dos pedidos</h3>${r.horas.length?r.horas.map(([h,n])=>bar(h+'h',n,mxH,nP(n))).join(''):vazio('Sem pedidos no período.')}</div>
 <div class="box wide2"><h3>${S.relTodos||r.its.length<=10?'Itens vendidos':'Os 10 itens que mais venderam'}</h3>${r.its.length?`<table class="tbl"><thead><tr><th>Item</th><th class="n">Qtd.</th><th class="n">Valor</th></tr></thead><tbody>${itens.map(([n,e])=>`<tr><td>${esc(n)}</td><td class="n">${e.q}</td><td class="n">${brl(e.v)}</td></tr>`).join('')}</tbody></table>${r.its.length>10?`<button type="button" class="sec" data-rel-todos style="margin-top:10px">${S.relTodos?'Mostrar só os 10 primeiros':`Ver todos os ${r.its.length} itens`}</button>`:''}`:vazio('Sem vendas no período.')}</div>
 </div>`)}
+${secTempos()}
 ${sec('caixa','Caixa','O que entrou e saiu do caixa no período',kp([['Entrou',brl(r.ent)],['Saiu',brl(r.saiu)],['Saldo',`<i class="${r.ent-r.saiu<0?'neg':''}" style="font-style:normal">${brl(r.ent-r.saiu)}</i>`],['Caixa futuro hoje',brl(r.fut)]])+`<div class="duo">
 <div class="box"><h3>Como pagaram</h3>${r.fs.map(([f,v])=>bar(FNOME(f),v,mxF,brl(v))).join('')}</div>
 <div class="box"><h3>Para onde foi o dinheiro</h3>${r.scat.length?r.scat.map(([c,v])=>bar(esc(c),v,mxS,brl(v))).join(''):vazio('Nenhuma saída no período.')}</div>
@@ -1223,6 +1255,13 @@ let somLigado=lsGet('marmitaria-som')==='1',audio=null,vistos=null;
 function bip(){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.setValueAtTime(.25,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.6);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.6)}catch(e){}}
 function entrarTela(t){if(!TELAS[t])return;if(t!=='adm'&&!podeTelas())return;if(cur)fechar();S.tela=t;vistos=null;lsSet('marmitaria-tela',t==='adm'?null:t);render();scrollTo(0,0)}
 function sairTela(){if(telaFixa())return;const f=()=>entrarTela('adm');if(!liberado())return pedirSenha(f,'sair desta tela');f()}
+const TPRE=()=>Math.max(1,+config.tPreparo||10),TENT=()=>Math.max(1,+config.tEntrega||20);
+function iniEtapa(p,k){if(p.histTs?.[k])return +p.histTs[k];const h=p.hist?.[k];if(!/^\d\d:\d\d$/.test(h||'')||!/^\d{4}-\d\d-\d\d$/.test(p.data||''))return 0;return new Date(p.data+'T'+h+':00').getTime()}
+function crono(p){let k,lim,lb;if(p.status==='preparo'){k='preparo';lim=TPRE();lb='Preparo'}else if(p.status==='saiu'){k='saiu';lim=TENT();lb='Entrega'}else return '';const i=iniEtapa(p,k);if(!i)return '';return `<span class="crono" data-ini="${i}" data-lim="${lim*60000}" data-lb="${lb}"></span>`}
+function tick(){const n=Date.now();for(const e of document.querySelectorAll('.crono')){const r=Math.min(+e.dataset.ini,n)+ +e.dataset.lim-n,a=Math.abs(r),mm=Math.floor(a/60000),ss=Math.floor(a%60000/1000),t=`${mm}:${String(ss).padStart(2,'0')}`;e.textContent=r>=0?`${e.dataset.lb}: faltam ${t}`:`${e.dataset.lb}: passou ${t}`;e.classList.toggle('estourou',r<0);e.classList.toggle('quase',r>=0&&r<120000)}}
+setInterval(tick,1000);
+const ehBebida=i=>(i.categoria||col('cardapio').get(i.itemId)?.categoria)==='bebida';
+const itensK=p=>(p.itens||[]).filter(i=>!ehBebida(i));
 const minDesde=p=>{if(p.data!==hoje()||!/^\d\d:\d\d/.test(p.hora||''))return 0;const [h,m]=p.hora.split(':').map(Number),d=new Date();return Math.max(0,Math.round((d.getHours()*60+d.getMinutes())-(h*60+m)))};
 const espera=n=>n<1?'agora':n<60?`há ${n} min`:`há ${Math.floor(n/60)} h ${n%60} min`;
 function cobranca(p){
@@ -1237,16 +1276,18 @@ function itensTxt(p){return (p.itens||[]).map(i=>`<li><b>${esc(i.qtd)}×</b>${es
 function telaTopo(t,extra){return `<header class="tl-top"><div class="logo">${esc(iniciais(String(config.nome||'').replace(/^marmitaria\s+(d[aeo]s?\s+)?/i,'')))}</div><h1>${t}<small>${esc(config.nome||'')} · ${esc(fmtDia(hoje()))} · ${agora()}</small></h1>${extra||''}${telaFixa()?(window.__sair?'<button type="button" data-sair-conta>Sair da conta</button>':''):'<button type="button" data-sair-tela>Sair desta tela</button>'}</header>`}
 function telaCozinha(){
   const dia=ativos(pedDia(hoje())),ord=(a,b)=>String(a.hora).localeCompare(String(b.hora))||(a.numero||0)-(b.numero||0);
-  const nov=dia.filter(p=>p.status==='novo').sort(ord),pre=dia.filter(p=>p.status==='preparo').sort(ord),pro=dia.filter(p=>p.status==='pronto').sort(ord);
+  const nov=dia.filter(p=>p.status==='novo').sort(ord),pre=dia.filter(p=>p.status==='preparo').sort(ord),pro=dia.filter(p=>p.status==='pronto'&&!ehEntrega(p)).sort(ord);
   const ids=new Set(nov.map(p=>p.id));if(vistos&&somLigado&&[...ids].some(id=>!vistos.has(id)))bip();vistos=ids;
-  const tot=new Map();for(const p of [...nov,...pre])for(const i of p.itens||[])tot.set(i.nome,(tot.get(i.nome)||0)+(+i.qtd||0));
-  const card=p=>{const m=minDesde(p);return `<article class="kc ${p.status}${m>=25?' atraso':''}" data-id="${esc(p.id)}"><div class="kh"><span class="kn">#${esc(p.numero)}</span><span class="tag ${ehEntrega(p)?'fut':'ok'}">${ehEntrega(p)?'Entrega':'Balcão'}</span></div><p class="kw"><b>${esc(p.cliente||'Sem nome')}</b><span>Entrou ${esc(p.hora||'')} · ${espera(m)}${p.status==='preparo'&&p.hist?.preparo?' · preparo desde '+esc(p.hist.preparo):''}</span></p><ul>${itensTxt(p)}</ul>${p.obs?`<p class="kobs">${esc(p.obs)}</p>`:''}<button type="button" class="primary" data-k="${p.status==='novo'?'preparo':'pronto'}">${p.status==='novo'?'Começar preparo':'Pronto'}</button></article>`};
+  const tot=new Map();for(const p of [...nov,...pre])for(const i of itensK(p))tot.set(i.nome,(tot.get(i.nome)||0)+(+i.qtd||0));
+  const card=p=>{const m=minDesde(p);return `<article class="kc ${p.status}${m>=25?' atraso':''}" data-id="${esc(p.id)}"><div class="kh"><span class="kn">#${esc(p.numero)}</span><span class="ktipo">${ehEntrega(p)?'Entrega':'Balcão'}</span></div>${crono(p)}<p class="kw"><b>${esc(p.cliente||'Sem nome')}</b><span>Entrou ${esc(p.hora||'')} · ${espera(m)}</span></p>${itensK(p).length?`<ul>${itensK(p).map(i=>`<li><b>${esc(i.qtd)}×</b>${esc(i.nome)}</li>`).join('')}</ul>`:'<p class="help" style="margin:4px 0">Só bebidas, nada para preparar.</p>'}${p.obs?`<p class="kobs">${esc(p.obs)}</p>`:''}<button type="button" class="primary" data-k="${p.status==='novo'?'preparo':'pronto'}">${p.status==='novo'?'Começar preparo':'Pronto'}</button></article>`};
   const grp=(t,xs,vz)=>`<section class="kgrp"><h2>${t} <span>${xs.length}</span></h2>${xs.length?`<div class="kds">${xs.map(card).join('')}</div>`:`<p class="help">${vz}</p>`}</section>`;
   return telaTopo('Cozinha',`<button type="button" data-som aria-pressed="${somLigado}">${somLigado?'Som ligado':'Som desligado'}</button>`)+`<div class="tl-wrap">
 ${tot.size?`<section class="kgrp"><h2>Para fazer agora</h2><div class="ktot">${[...tot].sort((a,b)=>b[1]-a[1]).map(([n,q])=>`<span><b>${q}</b> ${esc(n)}</span>`).join('')}</div></section>`:''}
-${grp('Novos',nov,'Nenhum pedido novo. Os pedidos aparecem aqui assim que são anotados.')}
+<div class="kcols">
+${grp('Novos',nov,'Nenhum pedido novo.')}
 ${grp('Em preparo',pre,'Nada em preparo.')}
-${pro.length?`<section class="kgrp"><h2>Prontos, esperando sair <span>${pro.length}</span></h2><div class="ktot">${pro.map(p=>`<span>#${esc(p.numero)} ${esc(p.cliente||'')} · ${ehEntrega(p)?'Entrega':'Balcão'}</span>`).join('')}</div></section>`:''}
+<section class="kgrp"><h2>Prontos para retirar <span>${pro.length}</span></h2>${pro.length?`<div class="kds">${pro.map(p=>`<article class="kc pronto mini"><div class="kh"><span class="kn">#${esc(p.numero)}</span><span class="ktipo">${ehEntrega(p)?'Entrega':'Balcão'}</span></div><p class="kw"><b>${esc(p.cliente||'Sem nome')}</b><span>Esperando o cliente retirar</span></p></article>`).join('')}</div>`:'<p class="help">Nada esperando no balcão. Entregas prontas vão direto para a tela do motoboy.</p>'}</section>
+</div>
 </div>`;
 }
 function telaMotoboy(){
@@ -1258,7 +1299,7 @@ function telaMotoboy(){
   const saldo=soma(entregasAbertas().filter(p=>p.motoboyId===m.id),p=>p.motoValor);
   const mapa=p=>p.endereco?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.endereco)}`:'';
   const card=(p,acao)=>{const [c,t]=cobranca(p),d=digitos(p.tel),tel=d.length>=10?(d.length<=11?'55'+d:d):'';return `<article class="kc mb ${p.status}" data-id="${esc(p.id)}"><div class="kh"><span class="kn">#${esc(p.numero)}</span>${p.areaNome?`<span class="tag">${esc(p.areaNome)}</span>`:''}</div><p class="kw"><b>${esc(p.cliente||'Sem nome')}</b><span>Entrou ${esc(p.hora||'')}${p.hist?.pronto?' · pronto às '+esc(p.hist.pronto):''}</span></p>
-<p class="mend">${I.pin}<span>${esc(p.endereco||'Sem endereço anotado')}</span></p>
+${p.status==='saiu'?crono(p):''}<p class="mend">${I.pin}<span>${esc(p.endereco||'Sem endereço anotado')}</span></p>
 <p class="mcob ${c}">${esc(t)}</p>
 <details class="mits"><summary>${(p.itens||[]).reduce((a,i)=>a+(+i.qtd||0),0)} itens</summary><ul>${itensTxt(p)}</ul></details>
 ${p.obs?`<p class="kobs">${esc(p.obs)}</p>`:''}
@@ -1274,7 +1315,7 @@ ${feitas.length?`<section class="kgrp"><h2>Entregues hoje <span>${feitas.length}
 function rTela(){
   const el=$('#tela');if(!el)return;el.hidden=S.tela==='adm';document.body.classList.toggle('em-tela',S.tela!=='adm');
   if(S.tela==='adm'){el.innerHTML='';return}
-  el.innerHTML=S.tela==='cozinha'?telaCozinha():telaMotoboy();
+  el.innerHTML=S.tela==='cozinha'?telaCozinha():telaMotoboy();tick();
 }
 setInterval(()=>{if(S.tela!=='adm'&&!cur)rTela()},30000);
 
@@ -1543,10 +1584,11 @@ ${compra?`<div class="grid2"><label>Valor pago<input name="valor" type="number" 
   }
   if(kind==='ajustes'){
     t='Ajustes';
-    h=`<label>Nome da marmitaria<input name="nome"></label><label>Taxa de entrega padrão<input name="taxa" type="number" min="0" step="0.5" inputmode="decimal"></label><label>Recado no fim do cardápio<textarea name="aviso" rows="2" placeholder="Ex.: Pedidos até 11h. Entregas a partir das 11h30."></textarea></label>
+    h=`<label>Nome da marmitaria<input name="nome"></label><label>Taxa de entrega padrão<input name="taxa" type="number" min="0" step="0.5" inputmode="decimal"></label><div class="grid2"><label>Tempo de preparo (min)<input name="tPreparo" type="number" min="1" step="1" inputmode="numeric"></label><label>Tempo do motoboy para levar (min)<input name="tEntrega" type="number" min="1" step="1" inputmode="numeric"></label></div>
+<label>Recado no fim do cardápio<textarea name="aviso" rows="2" placeholder="Ex.: Pedidos até 11h. Entregas a partir das 11h30."></textarea></label>
 <div class="box" style="margin:12px 0"><h3 style="margin:0 0 4px;font-size:16px">Senha de administrador</h3><p class="help" style="margin:0 0 8px">${temSenha()?'Ligada. A senha é pedida para mexer no cardápio, contas, equipe, motoboys, áreas, estoque, ajustes e para excluir.':'Desligada. Com a senha, só quem sabe consegue mexer no cardápio, contas, equipe, motoboys, áreas, estoque, ajustes e excluir registros.'}</p><div class="row" style="flex-wrap:wrap">${temSenha()?'<button type="button" class="sec" data-open="definirSenha">Trocar senha</button><button type="button" class="sec" data-bloquear>Bloquear agora</button><button type="button" class="danger" data-tirarsenha>Tirar senha</button>':'<button type="button" class="sec" data-open="definirSenha">Criar senha</button>'}</div></div>
 <div class="macts"><button class="primary" type="submit">Salvar ajustes</button>${exemplos()?'<button type="button" class="sec" data-open="exemplos">Apagar exemplos</button>':''}</div>`;
-    mostrar(t,h);preencher({nome:config.nome,taxa:config.taxa,aviso:config.aviso||''});return;
+    mostrar(t,h);preencher({nome:config.nome,taxa:config.taxa,aviso:config.aviso||'',tPreparo:TPRE(),tEntrega:TENT()});return;
   }
   if(kind==='exemplos'){
     t='Apagar exemplos';
@@ -1774,7 +1816,7 @@ async function enviar(){
     if(compra&&valor&&E.caixa?.checked)await saida({categoria:'Estoque',descricao:`Compra: ${e.nome} (${qtdFmt(q)} ${e.unidade||''})`,valor,forma:E.forma.value,origem:'estoque',ref:e.id,...ex(e)});
     fechar();toast(`${e.nome}: agora ${qtdFmt(nova)} ${e.unidade||''}`);return;
   }
-  if(k==='ajustes'){await salvarConfig({nome:v('nome')||'Marmitaria',taxa:num(v('taxa')),aviso:v('aviso')});fechar();toast('Ajustes salvos');return}
+  if(k==='ajustes'){await salvarConfig({nome:v('nome')||'Marmitaria',taxa:num(v('taxa')),aviso:v('aviso'),tPreparo:Math.max(1,Math.round(num(v('tPreparo'))||10)),tEntrega:Math.max(1,Math.round(num(v('tEntrega'))||20))});fechar();toast('Ajustes salvos');return}
   if(k==='exemplos'){
     const btn=mf.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Apagando…';
     for(const c of Object.keys(src))for(const x of [...col(c).values()])if(x.exemplo)await apagar(c,x.id);
@@ -1910,7 +1952,7 @@ $('#tela').addEventListener('click',e=>{
   const eu=e.target.closest('[data-eu]');if(eu){S.motoEu=eu.dataset.eu;lsSet('marmitaria-motoboy',S.motoEu);rTela();return}
   if(e.target.closest('[data-eu-trocar]')){S.motoEu='';lsSet('marmitaria-motoboy',null);rTela();return}
   const b=e.target.closest('[data-k],[data-mb]');if(!b)return;const p=col('pedidos').get(b.closest('[data-id]')?.dataset.id);if(!p)return;b.disabled=true;
-  if(b.dataset.k){mudar('pedidos',p.id,{status:b.dataset.k,hist:{...(p.hist||{}),[b.dataset.k]:agora()}}).then(ok=>{if(!ok)b.disabled=false});return}
+  if(b.dataset.k){mudar('pedidos',p.id,{status:b.dataset.k,hist:{...(p.hist||{}),[b.dataset.k]:agora()}}).then(ok=>{if(!ok)b.disabled=false;else if(b.dataset.k==='pronto'&&ehEntrega(p))toast(`Pedido ${p.numero} foi para a tela do motoboy`)});return}
   if(b.dataset.mb==='levar'){const m=col('motoboys').get(S.motoEu);mudar('pedidos',p.id,{status:'saiu',hist:{...(p.hist||{}),saiu:agora()},...motoCampos(p,m)}).then(ok=>{if(ok)toast(`Pedido ${p.numero} saiu com você`);else b.disabled=false});return}
   if(b.dataset.mb==='entregue'){b.disabled=false;if(!p.pago&&!['depois','doacao'].includes(p.pagamento))return abrir('entregaMoto',p.id);mudar('pedidos',p.id,{status:'entregue',hist:{...(p.hist||{}),entregue:agora()}}).then(ok=>ok&&toast(`Pedido ${p.numero} entregue`))}
 });
