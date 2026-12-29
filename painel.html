@@ -486,6 +486,17 @@ body.arrastando,body.arrastando *{cursor:grabbing!important}
 .ktipo{font-size:13px;font-weight:600;color:var(--mut)}
 .kc.mini{padding:10px 14px;gap:2px}.kc.mini .kw b{font-size:15px}
 .ktot span{box-shadow:none;border:1px solid var(--line)}
+
+/* pagamento no pedido (29/12) */
+.kseg label{min-height:56px;font-size:16px;font-weight:700}
+.pagseg{border:0;padding:0;margin:12px 0 6px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pagseg legend{font-weight:600;font-size:14px;margin-bottom:4px}
+.pagseg label{margin:0;display:flex;gap:8px;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:14px;min-height:52px;background:var(--card);font-weight:600;cursor:pointer}
+.pagseg label:has(input:checked){border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);background:var(--redt)}
+.pagseg input{accent-color:var(--red)}
+@media(max-width:420px){.pagseg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kmais{margin:10px 0;border:1px solid var(--line);border-radius:14px;padding:10px 14px;background:var(--card)}
+.kmais summary{cursor:pointer;font-weight:600;font-size:14px;color:var(--mut)}
 </style>
 </head>
 <body>
@@ -1348,26 +1359,24 @@ ${p?'':`<div class="kcola" hidden><p class="help">Cole a mensagem que o cliente 
 <div data-passo="2" hidden>
 <button type="button" class="sec kvolta" data-passo-ir="1">‹ Voltar aos itens</button>
 <div class="kres" id="kRes"></div>
+<fieldset class="seg kseg"><legend>Como vai receber</legend><label><input type="radio" name="tipo" value="retirada"> Balcão</label><label><input type="radio" name="tipo" value="entrega"> Entrega</label></fieldset>
+<fieldset class="pagseg"><legend>Pagamento</legend>${Object.entries({...PAG,doacao:'Doação'}).map(([k,l])=>`<label><input type="radio" name="pagamento" value="${k}"> ${l}</label>`).join('')}</fieldset><input type="checkbox" name="doacao" hidden>
+<div class="grid2" data-cob><label data-din>Troco para<input name="troco" type="number" min="0" step="1" inputmode="decimal" placeholder="Ex.: 50"></label><label class="chk" data-pg style="align-self:end"><input type="checkbox" name="pago"> Já está pago</label></div>
+<p class="help" data-dep hidden>Vai para a conta do cliente e entra no caixa só quando ele pagar.</p>
 <label>Cliente<input name="cliente" list="dlCli" autocomplete="off" placeholder="Nome de quem pediu"></label>
 <datalist id="dlCli">${lista('clientes').map(c=>`<option value="${esc(c.nome)}"></option>`).join('')}</datalist>
 <label>Telefone<input name="tel" inputmode="tel" placeholder="Com DDD"></label>
-<fieldset class="seg"><legend>Como vai receber</legend><label><input type="radio" name="tipo" value="entrega"> Entrega</label><label><input type="radio" name="tipo" value="retirada"> Balcão</label></fieldset>
 <label data-ent>Endereço<input name="endereco" placeholder="Rua, número, referência"></label>
 <div class="grid2" data-ent><label>Área de entrega<select name="area"><option value="">Sem área</option>${areasOrd().map(a=>`<option value="${esc(a.id)}">${esc(a.nome)} · ${brl(a.taxa)}</option>`).join('')}</select></label><label>Motoboy<select name="moto"><option value="">Ninguém ainda</option>${[...motosAtivos(),...(p?.motoboyId&&!motosAtivos().some(m=>m.id===p.motoboyId)?[{id:p.motoboyId,nome:p.motoboyNome||'Motoboy'}]:[])].map(m=>`<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('')}</select></label></div>
-<div class="grid2" style="margin-top:12px"><label data-ent>Taxa de entrega<input name="taxa" type="number" min="0" step="0.5" inputmode="decimal"></label><label>Hora de entrada<input name="hora" type="time"></label></div>
-<label>Data de entrada<input name="data" type="date"></label>
+<label data-ent>Taxa de entrega<input name="taxa" type="number" min="0" step="0.5" inputmode="decimal"></label>
 <label>Observação<textarea name="obs" rows="2" placeholder="Ex.: sem cebola, mandar talher"></textarea></label>
-<label class="chk"><input type="checkbox" name="doacao"> Doação (sem cobrança)</label>
-<div class="grid2" data-cob><label>Pagamento<select name="pagamento">${opts(PAG,'pix')}</select></label><label data-din>Troco para<input name="troco" type="number" min="0" step="1" inputmode="decimal"></label></div>
-<p class="help" data-dep hidden>Vai para a conta do cliente e entra no caixa só quando ele pagar.</p>
-<label class="chk" data-pg><input type="checkbox" name="pago"> Já está pago</label>
-${p?`<label>Situação<select name="status">${opts(ST,p.status)}</select></label>`:''}
+<details class="kmais"><summary>Hora, data${p?' e situação':''}</summary><div class="grid2"><label>Hora de entrada<input name="hora" type="time"></label><label>Data de entrada<input name="data" type="date"></label></div>${p?`<label>Situação<select name="status">${opts(ST,p.status)}</select></label>`:''}</details>
 <div class="totbox">Total <b id="mTotal">${brl(0)}</b></div>
 <p class="merr" id="mErr" hidden></p>
 <div class="macts"><button class="primary" type="submit">Salvar pedido</button>${btnApagar(p)}</div>
 </div>`;
     mostrar(t,h);
-    const c=p?{cliente:p.cliente,tel:p.tel,tipo:p.tipo,endereco:p.endereco,taxa:p.taxa||config.taxa,hora:p.hora,data:p.data,area:p.areaId||'',moto:p.motoboyId||'',obs:p.obs,pagamento:PAG[p.pagamento]?p.pagamento:'pix',doacao:p.pagamento==='doacao',troco:p.troco||'',pago:!!p.pago}:{cliente:pre.cliente||'',tel:pre.tel||'',endereco:pre.endereco||'',tipo:pre.endereco?'entrega':'retirada',taxa:config.taxa,hora:agora(),data:S.dia,area:'',moto:'',pagamento:pre.depois?'depois':'pix',pago:false};
+    const c=p?{cliente:p.cliente,tel:p.tel,tipo:p.tipo,endereco:p.endereco,taxa:p.taxa||config.taxa,hora:p.hora,data:p.data,area:p.areaId||'',moto:p.motoboyId||'',obs:p.obs,pagamento:p.pagamento==='doacao'?'doacao':PAG[p.pagamento]?p.pagamento:'pix',doacao:p.pagamento==='doacao',troco:p.troco||'',pago:!!p.pago}:{cliente:pre.cliente||'',tel:pre.tel||'',endereco:pre.endereco||'',tipo:pre.endereco?'entrega':'retirada',taxa:config.taxa,hora:agora(),data:S.dia,area:'',moto:'',pagamento:pre.depois?'depois':'pix',pago:false};
     if(p)linhas.forEach((l,i)=>c['q_'+i]=(p.itens||[]).find(x=>(x.itemId||'')===l.id&&x.nome===l.nome)?.qtd||(p.itens||[]).find(x=>(x.itemId||'')===l.id)?.qtd||0);
     preencher(c);return;
   }
@@ -1608,6 +1617,7 @@ function preencher(v){if(!v)return;for(const [k,x] of Object.entries(v)){const e
 function sincronizar(){
   const k=mf.dataset.kind,E=mf.elements;
   if(k==='pedido'){
+    if(E.doacao&&E.pagamento)E.doacao.checked=E.pagamento.value==='doacao';
     const ent=E.tipo?.value==='entrega',pg=E.pagamento?.value,doa=!!E.doacao?.checked;
     for(const e of mf.querySelectorAll('[data-ent]'))e.hidden=!ent;
     for(const e of mf.querySelectorAll('[data-cob]'))e.hidden=doa;
@@ -1668,7 +1678,7 @@ async function enviar(){
     const p=typeof cur.arg==='string'?col('pedidos').get(cur.arg):null;
     const itens=linhas.map((l,i)=>({itemId:l.id,nome:l.nome,preco:l.preco,categoria:l.cat,qtd:Math.max(0,parseInt(E['q_'+i]?.value)||0)})).filter(x=>x.qtd>0);
     if(!itens.length)return erro('Escolha pelo menos um item.');
-    const doa=!!E.doacao?.checked,tipo=E.tipo.value||'retirada',taxa=tipo==='entrega'?num(v('taxa')):0,pagamento=doa?'doacao':E.pagamento.value;
+    const doa=!!E.doacao?.checked||E.pagamento?.value==='doacao',tipo=E.tipo.value||'retirada',taxa=tipo==='entrega'?num(v('taxa')):0,pagamento=doa?'doacao':E.pagamento.value;
     const status=p?(E.status?.value||p.status):'novo',data=/^\d{4}-\d\d-\d\d$/.test(v('data'))?v('data'):(p?.data||S.dia);
     const nome=v('cliente');let clienteId='';
     if(pagamento==='depois'&&!nome)return erro('Para pagar depois, escreva o nome do cliente.');
