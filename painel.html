@@ -425,6 +425,49 @@ input,select,textarea{border-radius:14px}
 .frow input{margin:0}.fx{width:40px;height:40px;min-height:40px;padding:0;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--mut);font-size:20px}
 .fadd{border-radius:999px}
 .fpasso{margin:0;padding-left:22px;display:grid;gap:8px}
+
+/* pedidos minimalista + arrastar (29/12) */
+@media(min-width:1500px){.pedgrid{grid-template-columns:1fr}}
+.stats div{box-shadow:none;border:1px solid var(--line);grid-template-columns:1fr;padding:12px 16px}
+.stats i{display:none}.stats small.sub{grid-column:1}
+.stats b{font:700 22px/1.15 Inter,system-ui,sans-serif}
+.ped{box-shadow:none;border:1px solid var(--line);border-radius:16px!important;padding:12px 14px}
+.ph{align-items:baseline;gap:8px}
+.num,.s-novo .num,.s-preparo .num,.s-pronto .num,.s-saiu .num{width:auto;height:auto;background:none!important;color:var(--mut)!important;font:600 13px Inter,system-ui,sans-serif;border-radius:0}
+.num::before{content:"#"}
+.ped .num{display:inline;flex:none}
+.col h3{display:flex;justify-content:space-between}
+body.arrastando .board{scroll-snap-type:none}
+.ped .who b{font-size:15px}.ped .who small{font-size:12.5px;color:var(--mut)}
+.st,.s-novo .st,.s-preparo .st,.s-pronto .st,.s-saiu .st{background:none!important;padding:0;color:var(--mut)!important;font-weight:600;font-size:12px}
+.col .st{display:none}.col .s-saiu .st{display:inline}
+.ped .its{margin:8px 0 4px;font-size:14px}.ped .its li{padding:1px 0}.ped .its .q{color:var(--mut);font-weight:600}
+.ped .end,.ped .obs{font-size:13px;color:var(--mut)}
+.ped .meta,.ped .hist{font-size:12px;color:var(--mut)}
+.ped .pf{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.ped .tot{font:700 16px Inter,system-ui,sans-serif}
+.ped .tag,.ped .tag.ok,.ped .tag.warn,.ped .tag.fut,.ped .tag.doa,.ped .tag.bad{background:none;padding:0;font-size:12.5px;color:var(--mut);font-weight:500}
+.ped .tag.warn{color:var(--red)}
+.ped .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.ped .acts .primary{min-height:36px;padding:0 14px;font-size:13.5px}
+.ped .acts .sec,.ped .acts .btn.sec{background:none;border:0;box-shadow:none;min-height:36px;padding:0 6px;color:var(--mut);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.board{display:grid!important;grid-auto-flow:column;grid-auto-columns:82%;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;align-items:start;padding-bottom:6px}
+.board .col{scroll-snap-align:start}
+#filtros,#listaPed{display:none!important}
+@media(min-width:1000px){.board{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}}
+.col{background:none;padding:0 0 30px;min-height:160px;border-radius:16px;transition:background .12s}
+.col.alvo{background:var(--redt);outline:2px dashed var(--red);outline-offset:2px}
+.col h3{font:600 13px Inter,system-ui,sans-serif;padding:0 2px 4px;border-bottom:1px solid var(--line);margin:0}
+.board .ped{cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.ped.pega{opacity:.35}
+.fantasma{position:fixed;z-index:50;pointer-events:none;transform:rotate(2deg);box-shadow:0 12px 30px rgba(0,0,0,.18)!important;opacity:.95}
+body.arrastando,body.arrastando *{cursor:grabbing!important}
+.arrhelp{margin:6px 2px 0;font-size:12.5px}
+.prodsec{margin-top:26px}.prodsec h3{font:700 18px Fraunces,Georgia,serif;margin:0 2px 10px}
+#producao{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+#producao .prow{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+#producao .prow b{font:700 18px Inter,system-ui,sans-serif}
+#producao .help{grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -468,8 +511,9 @@ input,select,textarea{border-radius:14px}
   <section id="t-pedidos">
     <div class="bar"><h2>Pedidos do dia</h2><button class="primary" data-open="pedido">+ Novo pedido</button></div>
     <div class="chips" id="tipoFil" role="group" aria-label="Balcão ou entrega"></div>
-    <div class="pedgrid"><div><div class="chips scroll" id="filtros"></div><div id="listaPed" class="lista-m"></div><div id="board" class="board"></div></div>
-    <details class="box prod" open><summary>Produção do dia</summary><div id="producao"></div></details></div>
+    <div class="pedgrid"><div><div class="chips scroll" id="filtros"></div><div id="listaPed" class="lista-m"></div><div id="board" class="board"></div></div></div>
+    <p class="help arrhelp">Arraste o pedido para a coluna certa, ou use o botão do cartão. No celular, segure o cartão um instante antes de arrastar.</p>
+    <section class="prodsec"><h3>Produção do dia</h3><div id="producao"></div></section>
   </section>
   <section id="t-motoboys" hidden>
     <div class="bar"><h2>Motoboys</h2><button class="primary" data-open="moto">+ Motoboy</button></div>
@@ -900,21 +944,46 @@ function tagPg(p){if(p.pagamento==='doacao')return '<span class="tag doa">Doaç�
 function cardPed(p){
   const pr=proximo(p),z=zap(p);
   return `<article class="ped s-${esc(p.status)}" data-id="${esc(p.id)}">
-<div class="ph"><span class="num">${esc(p.numero||'')}</span><div class="who"><b>${esc(p.cliente||'Balcão')}</b><small>Entrou ${esc(fmtData(p.data))} às ${esc(p.hora||'')} · ${ehEntrega(p)?'Entrega':'Balcão'}</small></div><span class="st">${esc(ST[p.status]||'')}</span></div>
+<div class="ph"><span class="num">${esc(p.numero||'')}</span><div class="who"><b>${esc(p.cliente||'Balcão')}</b><small>${esc(p.hora||'')} · ${ehEntrega(p)?'Entrega':'Balcão'}</small></div><span class="st">${esc(ST[p.status]||'')}</span></div>
 <ul class="its">${(p.itens||[]).map(i=>`<li><span class="q">${esc(i.qtd)}×</span><span>${esc(i.nome)}</span></li>`).join('')}</ul>
-${p.tipo==='entrega'&&p.endereco?`<p class="end">${I.pin}<span>${esc(p.endereco)}</span></p>`:''}${ehEntrega(p)&&(p.areaNome||p.motoboyNome)?`<p class="meta">${esc([p.areaNome?'Área: '+p.areaNome:'',p.motoboyNome?'Motoboy: '+p.motoboyNome:''].filter(Boolean).join(' · '))}</p>`:''}${p.hist&&Object.keys(p.hist).length?`<p class="hist">${Object.keys(HN).filter(k=>p.hist[k]).map(k=>`${HN[k]} ${esc(p.hist[k])}`).join(' · ')}</p>`:''}
+${p.tipo==='entrega'&&p.endereco?`<p class="end">${I.pin}<span>${esc(p.endereco)}</span></p>`:''}${ehEntrega(p)&&p.motoboyNome?`<p class="meta">Motoboy: ${esc(p.motoboyNome)}</p>`:''}${p.status==='entregue'&&p.hist&&Object.keys(p.hist).length?`<p class="hist">${Object.keys(HN).filter(k=>p.hist[k]).map(k=>`${HN[k]} ${esc(p.hist[k])}`).join(' · ')}</p>`:''}
 ${p.obs?`<p class="obs">${I.note}<span>${esc(p.obs)}</span></p>`:''}
 <div class="pf"><b class="tot">${p.pagamento==='doacao'?brl(p.valorDoado||0)+'<small style="display:block;font:500 11.5px Inter">em preço de venda</small>':brl(p.total)}</b>${tagPg(p)}${p.pagamento==='dinheiro'&&!p.pago&&p.troco?`<span class="tag">Troco p/ ${brl(p.troco)}</span>`:''}</div>
 <div class="acts">${pr&&p.status!=='cancelado'?`<button class="primary" data-act="avancar">${pr[1]}</button>`:''}${!p.pago&&p.status!=='cancelado'?(p.pagamento==='depois'?'<button class="sec" data-act="conta">Conta</button>':'<button class="sec" data-act="pago">Recebi</button>'):''}<button class="sec" data-act="editar">Editar</button>${z?`<a class="sec btn" href="${esc(z)}" target="_blank" rel="noopener">WhatsApp</a>`:''}</div>
 </article>`;
 }
+/* arrastar pedidos entre colunas */
+const COLST=['novo','preparo','pronto','entregue'];
+function moverPed(id,ci){const p=col('pedidos').get(id);if(!p)return;const sts=COLUNAS[ci]?.[1];if(!sts||sts.includes(p.status))return;
+  const st=COLST[ci],h={...(p.hist||{})};h[st]=agora();mudar('pedidos',id,{status:st,hist:h});toast(`Pedido ${p.numero||''} em ${COLUNAS[ci][0]}`)}
+(()=>{let d=null,timer=0,semClique=false;
+  const fim=()=>{clearTimeout(timer);if(d){d.g?.remove();d.el.classList.remove('pega');document.querySelectorAll('.col.alvo').forEach(c=>c.classList.remove('alvo'));document.body.classList.remove('arrastando')}d=null};
+  const colEm=(x,y)=>document.elementFromPoint(x,y)?.closest?.('#board .col');
+  const comecar=()=>{if(!d)return;d.on=true;semClique=true;const r=d.el.getBoundingClientRect();const g=d.el.cloneNode(true);g.classList.add('fantasma');g.style.width=r.width+'px';g.style.left=r.left+'px';g.style.top=r.top+'px';document.body.appendChild(g);d.g=g;d.dx=d.x-r.left;d.dy=d.y-r.top;d.el.classList.add('pega');document.body.classList.add('arrastando');navigator.vibrate?.(15)};
+  document.addEventListener('pointerdown',e=>{const el=e.target.closest('#board .ped');if(!el||e.button>0||e.target.closest('button,a,input,select,textarea,label'))return;
+    d={el,id:el.dataset.id,x:e.clientX,y:e.clientY,on:false,toque:e.pointerType!=='mouse'};semClique=false;if(d.toque)timer=setTimeout(comecar,280)});
+  const mv=(x,y)=>{d.g.style.left=(x-d.dx)+'px';d.g.style.top=(y-d.dy)+'px';
+    const c=colEm(x,y);document.querySelectorAll('.col.alvo').forEach(k=>{if(k!==c)k.classList.remove('alvo')});if(c)c.classList.add('alvo');
+    const b=$('#board');if(b&&b.scrollWidth>b.clientWidth){if(x>innerWidth-40)b.scrollLeft+=14;else if(x<40)b.scrollLeft-=14}
+    if(y>innerHeight-50)scrollBy(0,14);else if(y<50)scrollBy(0,-14)};
+  const solta=(x,y)=>{const c=colEm(x,y),id=d.id;fim();if(c)moverPed(id,+c.dataset.col)};
+  document.addEventListener('pointermove',e=>{if(!d)return;const mx=Math.abs(e.clientX-d.x),my=Math.abs(e.clientY-d.y);
+    if(!d.on){if(d.toque){if(mx>8||my>8)fim();return}if(mx+my>6){comecar()}else return}
+    d.lx=e.clientX;d.ly=e.clientY;mv(e.clientX,e.clientY)});
+  document.addEventListener('touchmove',e=>{if(!d?.on)return;e.preventDefault();const t=e.touches[0];if(t){d.lx=t.clientX;d.ly=t.clientY;mv(t.clientX,t.clientY)}},{passive:false});
+  document.addEventListener('touchend',e=>{if(d?.on){const t=e.changedTouches[0];solta(t?t.clientX:d.lx,t?t.clientY:d.ly)}else if(d?.toque)fim()});
+  document.addEventListener('pointerup',e=>{if(d?.on)solta(e.clientX,e.clientY);else if(d&&!d.toque)fim()});
+  document.addEventListener('pointercancel',()=>{if(!d?.on)fim()});
+  document.addEventListener('contextmenu',e=>{if(d?.on||e.target.closest('#board .ped'))e.preventDefault()});
+  document.addEventListener('click',e=>{if(semClique&&e.target.closest('#board')){e.stopPropagation();e.preventDefault();semClique=false}},true);
+})();
 const ordPed=(a,b)=>(ORD.indexOf(a.status)-ORD.indexOf(b.status))||String(a.hora).localeCompare(String(b.hora))||(a.numero||0)-(b.numero||0);
 function rPedidos(){
   const dia=pedDia(S.dia),todos=dia.filter(porTipo);
   $('#tipoFil').innerHTML=Object.entries(TIPOS).map(([k,l])=>`<button data-tipo="${k}" aria-pressed="${S.tipo===k}">${l} (${ativos(dia).filter(p=>k==='todos'||(k==='entrega')===ehEntrega(p)).length})</button>`).join('');
   const vazio=`<div class="empty">Nenhum pedido neste dia. Toque em <b>+ Novo pedido</b> para anotar o primeiro.</div>`;
-  if(desk.matches){
-    $('#board').innerHTML=todos.length?COLUNAS.map(([t,sts])=>{const ps=todos.filter(p=>sts.includes(p.status)).sort(ordPed);return `<div class="col"><h3><span>${t}</span><span>${ps.length}</span></h3>${ps.map(cardPed).join('')||'<p class="help" style="padding:0 6px">Nada aqui.</p>'}</div>`}).join(''):vazio;
+  if(true){
+    $('#board').innerHTML=todos.length?COLUNAS.map(([t,sts],ci)=>{const ps=todos.filter(p=>sts.includes(p.status)).sort(ordPed);return `<div class="col" data-col="${ci}"><h3><span>${t}</span><span>${ps.length}</span></h3>${ps.map(cardPed).join('')||'<p class="help" style="padding:0 6px">Nada aqui.</p>'}</div>`}).join(''):vazio;
     $('#board').classList.toggle('board-vazio',!todos.length);
     $('#listaPed').innerHTML='';
   }else{
